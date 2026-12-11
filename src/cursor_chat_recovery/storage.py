@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from cursor_chat_recovery import schema
+
 HEADERS_BLOB_KEY = "composer.composerHeaders"
 HEADER_TABLE = "composerHeaders"
 TABLE_GATE_KEY = "composer.composerHeaders.tableGateEnabled"
@@ -198,7 +200,7 @@ class Storage:
         """
         if not self._header_table_exists():
             return False
-        return self.read_item(TABLE_GATE_KEY) == "true"
+        return schema.headers_in_table_mode(self._con)
 
     def read_headers(self) -> dict[str, Any]:
         """Headers from the authoritative store, always as {"allComposers": [...]}."""
