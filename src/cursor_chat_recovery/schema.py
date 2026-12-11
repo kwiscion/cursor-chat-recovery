@@ -19,6 +19,7 @@ EXPECTED_KV_PREFIXES = {"composerData:", "bubbleId:"}
 # When the gate key is "true" and the table exists, the table is authoritative
 # and the legacy blob is dead data.
 HEADER_TABLE = "composerHeaders"
+HEADERS_BLOB_KEY = "composer.composerHeaders"
 TABLE_GATE_KEY = "composer.composerHeaders.tableGateEnabled"
 EXPECTED_HEADER_TABLE_COLUMNS = {
     "composerId", "workspaceId", "createdAt", "lastUpdatedAt",
@@ -30,18 +31,32 @@ class _Queryable(Protocol):
     def execute(self, sql: str, *parameters: Any) -> Any: ...
 
 
-def _table_gate_enabled(con: _Queryable, tables: set[str]) -> bool:
+def headers_in_table_mode(con: _Queryable) -> bool:
+    """Whether the typed composerHeaders table is the authoritative store.
+
+    Cursor announces the migration with the ItemTable gate key
+    "composer.composerHeaders.tableGateEnabled". Newer builds dropped that key
+    in favour of "composer.composerHeaders.version", so the gate cannot be read
+    anymore. When the legacy blob key is gone as well, the typed table is the
+    only place headers can live and has to be treated as authoritative.
+    """
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if "ItemTable" not in tables or HEADER_TABLE not in tables:
         return False
     row = con.execute(
         "SELECT value FROM ItemTable WHERE key=?", (TABLE_GATE_KEY,)
     ).fetchone()
-    if not row or row[0] is None:
+    if row and row[0] is not None:
+        val = row[0]
+        if isinstance(val, bytes):
+            val = val.decode("utf-8", "replace")
+        return str(val) == "true"
+    blob = con.execute(
+        "SELECT value FROM ItemTable WHERE key=?", (HEADERS_BLOB_KEY,)
+    ).fetchone()
+    if blob is not None:
         return False
-    val = row[0]
-    if isinstance(val, bytes):
-        val = val.decode("utf-8", "replace")
-    return str(val) == "true"
+    return con.execute(f"SELECT 1 FROM {HEADER_TABLE} LIMIT 1").fetchone() is not None
 
 
 def _check_headers(missing: list[str], samples: dict[str, object],
@@ -68,7 +83,7 @@ def detect_mismatch(con: _Queryable) -> SchemaReport:
         if t not in tables:
             missing.append(f"table:{t}")
 
-    table_mode = _table_gate_enabled(con, tables)
+    table_mode = headers_in_table_mode(con)
     samples["header_source"] = "table" if table_mode else "blob"
 
     if table_mode:
