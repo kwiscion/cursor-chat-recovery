@@ -33,8 +33,10 @@ class FilterState:
         return False
 
     def status(self) -> str:
+        from cursor_chat_recovery.i18n import tr
+
         if self.active:
-            return f"filter: {self.text}▌"
+            return tr("filter: {text}", text=self.text) + "▌"
         if self.text:
-            return f"filter: {self.text}"
+            return tr("filter: {text}", text=self.text)
         return ""

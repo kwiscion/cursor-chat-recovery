@@ -8,6 +8,7 @@ from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 
 from cursor_chat_recovery import operations
+from cursor_chat_recovery.i18n import display_width, pad, tr
 from cursor_chat_recovery.model import Workspace
 from cursor_chat_recovery.storage import Storage
 from cursor_chat_recovery.tui.app import AppState
@@ -15,6 +16,10 @@ from cursor_chat_recovery.tui.filtering import FilterState
 from cursor_chat_recovery.tui.loading import spinner_frame, start_load
 
 _SORT_KEYS = ("last_activity", "chat_count", "name", "health")
+
+_HEALTH_W = 14
+_CHATS_W = 6
+_LAST_W = 16
 
 
 class WorkspacesScreen:
@@ -91,18 +96,18 @@ class WorkspacesScreen:
     # -- Screen protocol --------------------------------------------------
 
     def title(self) -> str:
-        return "Workspaces"
+        return tr("Workspaces")
 
     def footer_hints(self) -> str:
         if self.filter.active:
-            return "type to filter  [enter] done  [esc] clear"
-        return "[enter] open  [s] sort  [/] filter  [↑/↓] move"
+            return tr("type to filter  [enter] done  [esc] clear")
+        return tr("[enter] open  [s] sort  [/] filter  [↑/↓] move")
 
     def render(self) -> list[tuple[str, str]]:
         if self.error:
-            return [("class:row", f"  Error: {self.error}\n")]
+            return [("class:row", "  " + tr("Error: {error}", error=self.error) + "\n")]
         if self.loading:
-            return [("class:row", f"  {spinner_frame()} Loading…\n")]
+            return [("class:row", f"  {spinner_frame()} {tr('Loading…')}\n")]
         rows = self.visible
         if rows and self.cursor >= len(rows):
             self.cursor = len(rows) - 1
@@ -111,18 +116,33 @@ class WorkspacesScreen:
 
         fragments: list[tuple[str, str]] = []
 
-        status = f"sorted by: {self.sort_key}"
+        status = tr("sorted by: {key}", key=tr(self.sort_key))
         fstat = self.filter.status()
         if fstat:
-            status += f"   {fstat} — {len(rows)}/{len(self.workspaces)} shown"
+            status += "   " + tr(
+                "{shown}/{total} shown",
+                shown=len(rows),
+                total=len(self.workspaces),
+            )
         fragments.append(("class:header", " " + status + "\n"))
 
-        header = f"   {'HEALTH':<14} {'CHATS':>6}  {'LAST ACTIVITY':<16}  NAME"
+        header = (
+            "   "
+            + pad(tr("HEALTH"), _HEALTH_W)
+            + " "
+            + pad(tr("CHATS"), _CHATS_W, ">")
+            + "  "
+            + pad(tr("LAST ACTIVITY"), _LAST_W)
+            + "  "
+            + tr("NAME")
+        )
         fragments.append(("class:header", header + "\n"))
-        fragments.append(("class:header", "  " + "─" * (len(header) + 20) + "\n"))
+        fragments.append(
+            ("class:header", "  " + "─" * (display_width(header) + 20) + "\n")
+        )
 
         if not rows:
-            fragments.append(("class:row", "  (no workspaces)\n"))
+            fragments.append(("class:row", "  " + tr("(no workspaces)") + "\n"))
             return fragments
 
         for i, w in enumerate(rows):
@@ -136,8 +156,9 @@ class WorkspacesScreen:
             if len(uri) > 50:
                 uri = "…" + uri[-49:]
             line = (
-                f"{marker}{w.health:<14} {w.chat_count:>6}  "
-                f"{last:<16}  {w.display_name}  {uri}"
+                f"{marker}{pad(tr(w.health), _HEALTH_W)} "
+                f"{pad(str(w.chat_count), _CHATS_W, '>')}  "
+                f"{pad(last, _LAST_W)}  {w.display_name}  {uri}"
             )
             cls = "class:row-selected" if i == self.cursor else "class:row"
             if i == self.cursor:

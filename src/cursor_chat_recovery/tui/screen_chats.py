@@ -7,12 +7,15 @@ from typing import Any
 from prompt_toolkit.key_binding import KeyBindings
 
 from cursor_chat_recovery import operations
+from cursor_chat_recovery.i18n import display_width, pad, tr, truncate_display
 from cursor_chat_recovery.model import ChatHeader, Workspace
 from cursor_chat_recovery.storage import Storage
 from cursor_chat_recovery.tui.app import AppState
 from cursor_chat_recovery.tui.loading import spinner_frame, start_load
 
 _NAME_WIDTH = 40
+_DATE_W = 16
+_MSGS_W = 6
 
 
 class ChatsScreen:
@@ -64,9 +67,9 @@ class ChatsScreen:
 
     def render(self) -> list[tuple[str, str]]:
         if self.error:
-            return [("class:row", f"  Error: {self.error}\n")]
+            return [("class:row", "  " + tr("Error: {error}", error=self.error) + "\n")]
         if self.loading:
-            return [("class:row", f"  {spinner_frame()} Loading…\n")]
+            return [("class:row", f"  {spinner_frame()} {tr('Loading…')}\n")]
         rows = self.chats
         if rows and self.cursor >= len(rows):
             self.cursor = len(rows) - 1
@@ -75,13 +78,24 @@ class ChatsScreen:
 
         fragments: list[tuple[str, str]] = []
         if self.selected_ids:
-            fragments.append(("class:header", f" {len(self.selected_ids)} selected\n"))
-        header = f"   {'DATE':<16}  {'NAME':<{_NAME_WIDTH}}  MSGS"
+            fragments.append(
+                ("class:header", " " + tr("{n} selected", n=len(self.selected_ids)) + "\n")
+            )
+        header = (
+            "   "
+            + pad(tr("DATE"), _DATE_W)
+            + "  "
+            + pad(tr("NAME"), _NAME_WIDTH)
+            + "  "
+            + tr("MSGS")
+        )
         fragments.append(("class:header", header + "\n"))
-        fragments.append(("class:header", "  " + "─" * (len(header) + 4) + "\n"))
+        fragments.append(
+            ("class:header", "  " + "─" * (display_width(header) + 4) + "\n")
+        )
 
         if not rows:
-            fragments.append(("class:row", "  (no chats)\n"))
+            fragments.append(("class:row", "  " + tr("(no chats)") + "\n"))
             return fragments
 
         for i, c in enumerate(rows):
@@ -89,11 +103,15 @@ class ChatsScreen:
             mark = "•" if c.composer_id in self.selected_ids else " "
             ts = c.last_updated_at or c.created_at
             date = ts.strftime("%Y-%m-%d %H:%M") if ts else "-"
-            name = c.name or "(unnamed)"
-            if len(name) > _NAME_WIDTH:
-                name = name[: _NAME_WIDTH - 1] + "…"
+            name = c.name or tr("(unnamed)")
+            name = truncate_display(name, _NAME_WIDTH)
             count = c.bubble_count_hint or 0
-            line = f"{marker}{mark} {date:<16}  {name:<{_NAME_WIDTH}}  {count:>4}"
+            line = (
+                f"{marker}{mark} "
+                f"{pad(date, _DATE_W)}  "
+                f"{pad(name, _NAME_WIDTH)}  "
+                f"{pad(str(count), _MSGS_W, '>')}"
+            )
             cls = "class:row-selected" if i == self.cursor else "class:row"
             if i == self.cursor:
                 fragments.append(("[SetCursorPosition]", ""))
@@ -108,7 +126,9 @@ class ChatsScreen:
         self.selected_ids = set()
 
     def footer_hints(self) -> str:
-        return "[enter] open  [space] select  [a] all  [A] none  [m] move  [e] export  [esc] back"
+        return tr(
+            "[enter] open  [space] select  [a] all  [A] none  [m] move  [e] export  [esc] back"
+        )
 
     def _ids_for_action(self) -> list[str]:
         if self.selected_ids:

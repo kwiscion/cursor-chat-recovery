@@ -9,6 +9,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from cursor_chat_recovery import operations, paths, schema, storage
+from cursor_chat_recovery.i18n import set_language
 
 try:
     __version__ = version("cursor-chat-recovery")
@@ -152,7 +153,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--output")
     p.add_argument("--reassign", nargs=2, metavar=("COMPOSER_IDS", "TARGET_WS_ID"))
     p.add_argument("--merge", nargs=2, metavar=("SRC_WS_ID", "TARGET_WS_ID"))
+    p.add_argument(
+        "--lang",
+        choices=["auto", "en", "zh-CN"],
+        default="auto",
+        help="interface language (auto: follow the environment)",
+    )
     args = p.parse_args(argv)
+    set_language(None if args.lang == "auto" else args.lang)
     if args.list:
         return _do_list(args)
     if args.export:

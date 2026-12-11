@@ -46,6 +46,17 @@ To run from a clone without installing: `uv run cursor-chat-recovery`.
 
 Close Cursor before any mutation. The tool refuses to write while Cursor is running.
 
+### Language
+
+The TUI ships with English and Simplified Chinese interfaces:
+
+    cursor-chat-recovery --lang zh-CN
+
+`--lang auto` (the default) follows the environment: `CCR_LANG` first, then
+`LC_ALL` / `LC_MESSAGES` / `LANG`, then the OS UI language. `CCR_LANG=zh-CN`
+works the same way for every subcommand. Untranslated strings stay in
+English, so a partial translation is never fatal.
+
 ## Keys
 
 ### Global
