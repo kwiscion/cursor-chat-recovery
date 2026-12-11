@@ -5,6 +5,7 @@ import copy
 import json as _json
 from collections import defaultdict
 from datetime import datetime
+from urllib.parse import unquote, urlparse
 from pathlib import Path
 from typing import Any, Literal
 
@@ -65,6 +66,13 @@ def _coerce_ts(ts: Any) -> datetime | None:
     return None
 
 
+def display_uri(uri: str | None) -> str:
+    """URIs keep the path percent-encoded; show the decoded form."""
+    if not uri:
+        return ""
+    return unquote(uri)
+
+
 def _display_name(ident: WorkspaceIdentifier) -> str:
     if ident.id == "empty-window":
         return "No folder (empty window)"
@@ -72,7 +80,7 @@ def _display_name(ident: WorkspaceIdentifier) -> str:
         ts = ident.config_path.rstrip("/").split("/")[-2] if "/" in ident.config_path else "?"
         return f"Untitled ({ts})"
     if ident.uri:
-        return ident.uri.rstrip("/").split("/")[-1] or ident.uri
+        return unquote(ident.uri.rstrip("/").split("/")[-1]) or ident.uri
     return ident.id
 
 
@@ -115,7 +123,6 @@ def list_workspaces(
         # Only check config existence for local-file configs. Remote (vscode-remote)
         # config paths can't be stat'd on this machine, so we never flag them missing.
         if ident.config_path and workspaces_config_dir is not None and not ident.is_remote:
-            from urllib.parse import unquote, urlparse
             p = unquote(urlparse(ident.config_path).path)
             if p.startswith("/") and len(p) > 2 and p[2] == ":":
                 p = p[1:]

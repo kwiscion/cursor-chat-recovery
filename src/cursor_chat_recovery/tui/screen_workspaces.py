@@ -152,7 +152,7 @@ class WorkspacesScreen:
                 if w.last_chat_at
                 else "-"
             )
-            uri = w.identifier.uri or ""
+            uri = operations.display_uri(w.identifier.uri)
             if len(uri) > 50:
                 uri = "…" + uri[-49:]
             line = (

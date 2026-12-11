@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from prompt_toolkit.key_binding import KeyBindings
 
+from cursor_chat_recovery import operations
 from cursor_chat_recovery.i18n import display_width, pad, tr, truncate_display
 from cursor_chat_recovery.locales.en import HELP_TEXT
 from cursor_chat_recovery.tui.filtering import FilterState
@@ -123,7 +124,7 @@ class PickTargetScreen:
             if self._is_source(w):
                 name += tr(" (current)")
             last = w.last_chat_at.strftime("%Y-%m-%d %H:%M") if w.last_chat_at else "-"
-            uri = w.identifier.uri or f"[{w.identifier.id}]"
+            uri = operations.display_uri(w.identifier.uri) or f"[{w.identifier.id}]"
             if display_width(uri) > 60:
                 uri = truncate_display(uri, 60)
             line = (
