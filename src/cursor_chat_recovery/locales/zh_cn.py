@@ -46,8 +46,8 @@ MESSAGES: dict[str, str] = {
     "type to filter  [enter] done  [esc] clear": "输入以筛选  [enter] 完成  [esc] 清除",
     "[enter] open  [space] select  [a] all  [A] none  [m] move  [e] export  [esc] back":
         "[enter] 打开  [space] 选择  [a] 全选  [A] 取消选择  [m] 移动  [e] 导出到桌面  [esc] 返回",
-    "[e] export  [↑/↓ pgup/pgdn] scroll  [esc] back":
-        "[e] 导出到桌面  [↑/↓ pgup/pgdn] 滚动  [esc] 返回",
+    "[e] export  [↑/↓ pgup/pgdn] scroll  [r] tool results  [esc] back":
+        "[e] 导出到桌面  [↑/↓ pgup/pgdn] 滚动  [r] 工具结果  [esc] 返回",
     "[enter] choose  [/] filter  [esc] cancel": "[enter] 选择  [/] 筛选  [esc] 取消",
     "[y] yes  [n]/[esc] no": "[y] 是  [n]/[esc] 否",
     "[y] yes  [n]/[Esc] no": "[y] 是  [n]/[Esc] 否",
@@ -98,6 +98,8 @@ MESSAGES: dict[str, str] = {
     "Parameters:": "参数：",
     "Result:": "结果：",
     "Keep timestamps in the export?": "导出时保留时间戳？",
+    "Export tool results in full?": "完整导出工具结果？",
+    "truncated ({n} chars)": "……（已截断 {n} 字符）",
     # 弹窗与结果
     "Exported {n} file(s) to {dir}": "已导出 {n} 个文件到 {dir}",
     "Read-only mode: mutations disabled.": "只读模式：修改操作已禁用。",
