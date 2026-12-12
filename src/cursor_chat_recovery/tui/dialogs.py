@@ -212,17 +212,20 @@ class PickTargetScreen:
 
 
 class ConfirmScreen:
-    """Shows ``message``; ``y`` invokes ``on_yes``, ``n``/Esc cancels."""
+    """Shows ``message``; ``y`` invokes ``on_yes``, ``n`` invokes ``on_no`` when
+    given and cancels otherwise. Either key closes the dialog first."""
 
     def __init__(
         self,
         state: AppState,
         message: str,
         on_yes: Callable[[], None],
+        on_no: Callable[[], None] | None = None,
     ) -> None:
         self.state = state
         self.message = message
         self.on_yes = on_yes
+        self.on_no = on_no
 
     def title(self) -> str:
         return tr("Confirm")
@@ -236,23 +239,28 @@ class ConfirmScreen:
             ("class:footer", tr("[y] yes  [n]/[Esc] no")),
         ]
 
+    def _close(self) -> None:
+        from cursor_chat_recovery.tui.app import get_nav
+
+        nav = get_nav()
+        if nav is not None:
+            nav.pop()
+
     def get_key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
 
         @kb.add("y")
         def _(event: Any) -> None:
+            self._close()
             self.on_yes()
 
         @kb.add("n")
         def _(event: Any) -> None:
-            from cursor_chat_recovery.tui.app import get_nav
-
-            nav = get_nav()
-            if nav is not None:
-                nav.pop()
+            self._close()
+            if self.on_no is not None:
+                self.on_no()
 
         return kb
-
 
 class ResultScreen:
     """Shows result/error ``lines``; Esc closes via the global binding."""

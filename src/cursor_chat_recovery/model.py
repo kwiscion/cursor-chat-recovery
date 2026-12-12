@@ -52,6 +52,7 @@ class Bubble:
     created_at: datetime | None
     raw: dict[str, Any]
     thinking_summary: str = ""
+    tool_call: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

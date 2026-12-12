@@ -97,6 +97,7 @@ MESSAGES: dict[str, str] = {
     "Tool call: {name}": "工具调用：{name}",
     "Parameters:": "参数：",
     "Result:": "结果：",
+    "Keep timestamps in the export?": "导出时保留时间戳？",
     # 弹窗与结果
     "Exported {n} file(s) to {dir}": "已导出 {n} 个文件到 {dir}",
     "Read-only mode: mutations disabled.": "只读模式：修改操作已禁用。",

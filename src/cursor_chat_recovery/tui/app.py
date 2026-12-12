@@ -216,12 +216,29 @@ def run_tui(
 
     def on_export(ids: list[str]) -> None:
         out_dir = paths.desktop_dir()
-        written = actions.export_chats(state.global_db, ids, out_dir, fmt="markdown")
+
+        def do_export(include_timestamps: bool) -> None:
+            written = actions.export_chats(
+                state.global_db,
+                ids,
+                out_dir,
+                fmt="markdown",
+                include_timestamps=include_timestamps,
+            )
+            nav.push(
+                dialogs.ResultScreen(
+                    state,
+                    [tr("Exported {n} file(s) to {dir}", n=len(written), dir=str(out_dir))]
+                    + [str(p) for p in written],
+                )
+            )
+
         nav.push(
-            dialogs.ResultScreen(
+            dialogs.ConfirmScreen(
                 state,
-                [tr("Exported {n} file(s) to {dir}", n=len(written), dir=str(out_dir))]
-                + [str(p) for p in written],
+                tr("Keep timestamps in the export?"),
+                on_yes=lambda: do_export(True),
+                on_no=lambda: do_export(False),
             )
         )
 

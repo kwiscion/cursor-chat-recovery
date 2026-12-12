@@ -32,6 +32,7 @@ def export_chats(
     composer_ids: list[str],
     out_dir: Path | None = None,
     fmt: str = "markdown",
+    include_timestamps: bool = True,
 ) -> list[Path]:
     """Export each chat to out_dir as <safe-name>-<short-id>.<ext>.
 
@@ -50,7 +51,11 @@ def export_chats(
             safe = re.sub(r"[^\w.-]+", "-", name, flags=re.UNICODE).strip("-") or "chat"
             path = out_dir / f"{safe}-{cid[:8]}.{ext}"
             path.write_text(
-                operations.export_chat(chat, fmt=cast("Literal['markdown', 'json']", fmt)),
+                operations.export_chat(
+                    chat,
+                    fmt=cast("Literal['markdown', 'json']", fmt),
+                    include_timestamps=include_timestamps,
+                ),
                 encoding="utf-8",
             )
             written.append(path)
