@@ -215,26 +215,13 @@ def run_tui(
     check = cursor_running_check or storage._default_cursor_running_check
 
     def on_export(ids: list[str]) -> None:
-        chats_depth = len(nav.stack)
-        default_dir = str(Path.home() / ".cursor-chat-recovery" / "exports")
-
-        def do_export(dir_str: str) -> None:
-            while len(nav.stack) > chats_depth:
-                nav.pop()
-            paths = actions.export_chats(
-                state.global_db, ids, Path(dir_str), fmt="markdown"
-            )
-            nav.push(
-                dialogs.ResultScreen(
-                    state,
-                    [tr("Exported {n} file(s) to {dir}", n=len(paths), dir=dir_str)]
-                    + [str(p) for p in paths],
-                )
-            )
-
+        out_dir = paths.desktop_dir()
+        written = actions.export_chats(state.global_db, ids, out_dir, fmt="markdown")
         nav.push(
-            dialogs.ExportPathScreen(
-                state, default_dir=default_dir, on_submit=do_export
+            dialogs.ResultScreen(
+                state,
+                [tr("Exported {n} file(s) to {dir}", n=len(written), dir=str(out_dir))]
+                + [str(p) for p in written],
             )
         )
 

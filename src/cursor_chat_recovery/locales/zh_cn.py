@@ -25,10 +25,7 @@ ZH_HELP_TEXT = """\
   enter        查看消息
   space        选中 / 取消选中会话，用于批量操作
   m            把选中的（或高亮的）会话移动到其他工作区
-  e            把选中的（或高亮的）会话导出为 markdown 文件
-
-消息（会话内）
-  up/down, pgup/pgdn, home/end   滚动
+  e            把选中的（或高亮的）会话导出为桌面上的 markdown 文件
   e            导出该会话
 
 移动会话前会先写入带时间戳的备份；此时 Cursor 必须处于关闭状态。
@@ -40,7 +37,6 @@ MESSAGES: dict[str, str] = {
     "Move to": "移动到",
     "Confirm": "确认",
     "Result": "结果",
-    "Export": "导出",
     "Help": "帮助",
     "Schema mismatch": "数据库结构不匹配",
     # 底部快捷键提示
@@ -49,16 +45,15 @@ MESSAGES: dict[str, str] = {
         "[enter] 打开  [s] 排序  [/] 筛选  [↑/↓] 移动",
     "type to filter  [enter] done  [esc] clear": "输入以筛选  [enter] 完成  [esc] 清除",
     "[enter] open  [space] select  [a] all  [A] none  [m] move  [e] export  [esc] back":
-        "[enter] 打开  [space] 选择  [a] 全选  [A] 取消选择  [m] 移动  [e] 导出  [esc] 返回",
+        "[enter] 打开  [space] 选择  [a] 全选  [A] 取消选择  [m] 移动  [e] 导出到桌面  [esc] 返回",
     "[e] export  [↑/↓ pgup/pgdn] scroll  [esc] back":
-        "[e] 导出  [↑/↓ pgup/pgdn] 滚动  [esc] 返回",
+        "[e] 导出到桌面  [↑/↓ pgup/pgdn] 滚动  [esc] 返回",
     "[enter] choose  [/] filter  [esc] cancel": "[enter] 选择  [/] 筛选  [esc] 取消",
     "[y] yes  [n]/[esc] no": "[y] 是  [n]/[esc] 否",
     "[y] yes  [n]/[Esc] no": "[y] 是  [n]/[Esc] 否",
     "[esc] close": "[esc] 关闭",
     "[Esc] close": "[Esc] 关闭",
     "[q] quit": "[q] 退出",
-    "type to edit  [enter] save  [esc] cancel": "输入以编辑  [enter] 保存  [esc] 取消",
     # 状态与空态
     " [READ-ONLY]": " [只读]",
     "Loading…": "加载中…",
@@ -97,6 +92,11 @@ MESSAGES: dict[str, str] = {
     "SYSTEM": "系统",
     "TOOL": "工具",
     "UNKNOWN": "未知",
+    # 导出内容
+    "Thinking summary": "思考摘要",
+    "Tool call: {name}": "工具调用：{name}",
+    "Parameters:": "参数：",
+    "Result:": "结果：",
     # 弹窗与结果
     "Exported {n} file(s) to {dir}": "已导出 {n} 个文件到 {dir}",
     "Read-only mode: mutations disabled.": "只读模式：修改操作已禁用。",
@@ -108,6 +108,5 @@ MESSAGES: dict[str, str] = {
     "Move {n} chat(s){src} to:": "将 {n} 个会话{src}移动到：",
     'from "{name}"': "从“{name}”",
     " (current)": "（当前）",
-    "Export to directory:": "导出到目录：",
     HELP_TEXT: ZH_HELP_TEXT,
 }

@@ -278,65 +278,6 @@ class ResultScreen:
         return KeyBindings()
 
 
-class ExportPathScreen:
-    """Editable output directory; ``enter`` submits, Esc cancels."""
-
-    def __init__(
-        self,
-        state: AppState,
-        default_dir: str,
-        on_submit: Callable[[str], None],
-    ) -> None:
-        self.state = state
-        self.text = default_dir
-        self.on_submit = on_submit
-
-    def feed(self, data: str) -> None:
-        if data.isprintable():
-            self.text += data
-
-    def backspace(self) -> None:
-        self.text = self.text[:-1]
-
-    def title(self) -> str:
-        return tr("Export")
-
-    def render(self) -> list[tuple[str, str]]:
-        return [
-            ("class:header", tr("Export to directory:") + "\n\n"),
-            ("class:row", "  " + self.text),
-            ("class:row-selected", " "),  # block cursor
-            ("class:row", "\n"),
-        ]
-
-    def footer_hints(self) -> str:
-        return tr("type to edit  [enter] save  [esc] cancel")
-
-    def wants_text_input(self) -> bool:
-        return True  # disables the global q/? bindings while this screen is up
-
-    def get_key_bindings(self) -> KeyBindings:
-        kb = KeyBindings()
-
-        @kb.add("<any>")
-        def _(event: Any) -> None:
-            if event.data:
-                self.feed(event.data)
-
-        @kb.add("backspace")
-        def _(event: Any) -> None:
-            self.backspace()
-
-        @kb.add("enter")
-        def _(event: Any) -> None:
-            self.on_submit(self.text)
-
-        return kb
-
-
-
-
-
 class HelpScreen:
     """Static key-binding reference; Esc closes via the global binding."""
 

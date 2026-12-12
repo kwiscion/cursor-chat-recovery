@@ -90,14 +90,16 @@ English, so a partial translation is never fatal.
 | `a` | Select all chats |
 | `A` | Deselect all chats |
 | `m` | Move selected (or highlighted) chats to another workspace (`r` is a legacy alias) |
-| `e` | Export selected (or highlighted) chats to Markdown files |
+| `e` | Export selected (or highlighted) chats to Markdown files on your desktop |
 
 ### Messages (within a chat)
 
 | Key | Action |
 |-----|--------|
 | `up` / `down`, `pgup` / `pgdn`, `home` / `end` | Scroll |
-| `e` | Export this chat |
+| `e` | Export this chat to your desktop |
+
+Exported Markdown includes the assistant thinking summaries Cursor stored with each turn.
 
 ### Moving chats
 

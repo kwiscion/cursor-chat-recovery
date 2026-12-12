@@ -18,10 +18,7 @@ Chats (within a workspace)
   enter        view messages
   space        select/deselect chat for bulk actions
   m            move selected (or highlighted) chats to another workspace
-  e            export selected (or highlighted) chats to markdown files
-
-Messages (within a chat)
-  up/down, pgup/pgdn, home/end   scroll
+  e            export selected (or highlighted) chats to markdown files on the desktop
   e            export this chat
 
 Moving chats writes a timestamped backup first; Cursor must be closed.

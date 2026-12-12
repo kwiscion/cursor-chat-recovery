@@ -5,10 +5,11 @@ import copy
 import json as _json
 from collections import defaultdict
 from datetime import datetime
-from urllib.parse import unquote, urlparse
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote, urlparse
 
+from cursor_chat_recovery.i18n import tr
 from cursor_chat_recovery.model import (
     Bubble,
     ChatDetail,
@@ -190,12 +191,21 @@ _ROLE_BY_TYPE: dict[int, str] = {1: "user", 2: "assistant"}
 def _parse_bubble(key: str, raw: dict[str, Any]) -> Bubble:
     bubble_id = raw.get("bubbleId") or key.rsplit(":", 1)[-1]
     role = _ROLE_BY_TYPE.get(raw.get("type"), "unknown")  # type: ignore[arg-type]
+    thinking = raw.get("thinking")
+    if isinstance(thinking, str):
+        # Cursor writes the summary as a JSON string in some builds, as an object in others.
+        try:
+            thinking = _json.loads(thinking)
+        except _json.JSONDecodeError:
+            thinking = None
+    summary = str(thinking.get("text") or "") if isinstance(thinking, dict) else ""
     return Bubble(
         bubble_id=str(bubble_id),
         role=role,  # type: ignore[arg-type]
         text=str(raw.get("text") or raw.get("richText") or ""),
         created_at=_coerce_ts(raw.get("createdAt")),
         raw=raw,
+        thinking_summary=summary,
     )
 
 
@@ -235,6 +245,16 @@ def list_chats(
     return [_parse_header(h, counts.get(h["composerId"], 0)) for h in matched]
 
 
+def _maybe_json(value: Any) -> Any:
+    """Tool params and results are stored as JSON strings; decode when possible."""
+    if isinstance(value, str):
+        try:
+            return _json.loads(value)
+        except _json.JSONDecodeError:
+            return value
+    return value
+
+
 def export_chat(chat: ChatDetail, fmt: Literal["markdown", "json"] = "markdown") -> str:
     if fmt == "json":
         return _json.dumps({
@@ -247,11 +267,12 @@ def export_chat(chat: ChatDetail, fmt: Literal["markdown", "json"] = "markdown")
                     "bubble_id": b.bubble_id,
                     "role": b.role,
                     "text": b.text,
+                    "thinking_summary": b.thinking_summary,
                     "created_at": b.created_at.isoformat() if b.created_at else None,
                 }
                 for b in chat.bubbles
             ],
-        }, indent=2)
+        }, indent=2, ensure_ascii=False)
 
     lines = [f"# {chat.header.name or chat.header.composer_id}", ""]
     lines.append(f"_Created: {chat.header.created_at.isoformat()}  ·  "
@@ -262,8 +283,14 @@ def export_chat(chat: ChatDetail, fmt: Literal["markdown", "json"] = "markdown")
         if b.created_at:
             lines.append(f"_{b.created_at.isoformat()}_")
         lines.append("")
-        lines.append(b.text)
-        lines.append("")
+        if b.thinking_summary:
+            lines.append("> **" + tr("Thinking summary") + "**")
+            for tl in b.thinking_summary.splitlines():
+                lines.append("> " + tl)
+            lines.append("")
+        if b.text:
+            lines.append(b.text)
+            lines.append("")
     return "\n".join(lines)
 
 

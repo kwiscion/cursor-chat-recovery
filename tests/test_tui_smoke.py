@@ -246,22 +246,22 @@ def test_move_key_m_triggers_reassign(minimal_db, workspace_storage_dir):
 
 
 def test_tui_export_flow_no_crash(minimal_db, workspace_storage_dir, tmp_path, monkeypatch):
-    import pathlib
-    monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: tmp_path))
+    from cursor_chat_recovery import paths
+    monkeypatch.setattr(paths, "desktop_dir", lambda: tmp_path / "desktop")
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
     from cursor_chat_recovery.tui import app as tui_app
     with create_pipe_input() as inp:
         inp.send_text("\r")    # into workspace -> chats
-        inp.send_text("e")     # export current chat -> export path screen
-        inp.send_text("\r")    # submit default dir -> performs export -> result
+        inp.send_text("e")     # export current chat to the desktop
         inp.send_text("\x1b")  # close result
         inp.send_text("q")
         rc = tui_app.run_tui(readonly=True, global_db=minimal_db,
                              workspace_storage=workspace_storage_dir,
                              input=inp, output=DummyOutput(), sync_load=True)
     assert rc == 0
+    assert list((tmp_path / "desktop").glob("*.md"))
 
 
 def test_help_screen_lists_keys(minimal_db, workspace_storage_dir):
@@ -503,26 +503,15 @@ def test_run_tui_sync_load_flag(minimal_db, workspace_storage_dir):
     assert rc == 0
 
 
-def test_export_path_is_editable(minimal_db, workspace_storage_dir):
-    from prompt_toolkit.keys import Keys
-
-    from cursor_chat_recovery.tui import dialogs
-    from cursor_chat_recovery.tui.app import AppState
-    state = AppState(readonly=True, global_db=minimal_db,
-                     workspace_storage=workspace_storage_dir, workspaces_config=None)
-    submitted: list[str] = []
-    screen = dialogs.ExportPathScreen(state, default_dir="C:/exports",
-                                      on_submit=submitted.append)
-    assert screen.wants_text_input() is True
-    screen.feed("2")   # append a char
-    screen.backspace()
-    screen.feed("x")
-    # NB: "enter" registers as Keys.ControlM, not the literal string "enter"
-    for b in screen.get_key_bindings().bindings:
-        if tuple(b.keys) == (Keys.ControlM,):
-            b.handler(None)  # type: ignore[arg-type]
-    assert submitted == ["C:/exportsx"]
-
+def test_export_writes_chat_to_desktop(minimal_db, workspace_storage_dir, tmp_path, monkeypatch):
+    from cursor_chat_recovery import paths
+    from cursor_chat_recovery.tui import actions
+    desktop = tmp_path / "desktop"
+    monkeypatch.setattr(paths, "desktop_dir", lambda: desktop)
+    written = actions.export_chats(minimal_db, ["c-alpha-1"], fmt="markdown")
+    assert len(written) == 1
+    assert written[0].parent == desktop
+    assert written[0].read_text(encoding="utf-8").startswith("# Alpha chat 1")
 
 def test_chats_reload_refreshes_rows_and_clears_selection(minimal_db, workspace_storage_dir):
     from cursor_chat_recovery import operations, storage

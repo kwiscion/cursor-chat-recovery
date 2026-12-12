@@ -84,6 +84,10 @@ class MessagesScreen:
                 ts = bubble.created_at
                 when = ts.strftime("%Y-%m-%d %H:%M") if ts else ""
                 fragments.append((style, f"{tr(role.upper())}  {when}".rstrip() + "\n"))
+                if bubble.thinking_summary:
+                    for line in bubble.thinking_summary.splitlines() or [""]:
+                        fragments.append(("class:row-dim", "    " + line + "\n"))
+                    fragments.append(("class:row", "\n"))
                 for line in bubble.text.splitlines() or [""]:
                     fragments.append(("class:row", "    " + line + "\n"))
                 fragments.append(("class:row", "\n"))
