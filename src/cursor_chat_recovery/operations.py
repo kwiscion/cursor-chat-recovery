@@ -262,7 +262,7 @@ def _maybe_json(value: Any) -> Any:
 def _tool_result_text(value: Any) -> str:
     """Tool results are JSON strings; indent them when they parse."""
     decoded = _maybe_json(value)
-    if isinstance(decoded, (dict, list)):
+    if isinstance(decoded, dict | list):
         return _json.dumps(decoded, ensure_ascii=False, indent=2)
     return str(value)
 
