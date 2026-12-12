@@ -25,7 +25,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.styles import Style
 
 from cursor_chat_recovery import paths
-from cursor_chat_recovery.i18n import tr
+from cursor_chat_recovery.i18n import estimate_tokens, tr
 
 
 @dataclass
@@ -225,10 +225,20 @@ def run_tui(
                 fmt="markdown",
                 include_timestamps=include_timestamps,
             )
+            total = sum(p.stat().st_size for p in written)
+            tokens = sum(
+                estimate_tokens(p.read_text(encoding="utf-8", errors="replace"))
+                for p in written
+            )
             nav.push(
                 dialogs.ResultScreen(
                     state,
                     [tr("Exported {n} file(s) to {dir}", n=len(written), dir=str(out_dir))]
+                    + [tr(
+                        "Total: {size}, about {tokens} tokens",
+                        size=f"{total / 1024:.0f} KB",
+                        tokens=tokens,
+                    )]
                     + [str(p) for p in written],
                 )
             )

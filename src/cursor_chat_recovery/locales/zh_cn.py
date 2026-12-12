@@ -100,6 +100,8 @@ MESSAGES: dict[str, str] = {
     "Keep timestamps in the export?": "导出时保留时间戳？",
     # 弹窗与结果
     "Exported {n} file(s) to {dir}": "已导出 {n} 个文件到 {dir}",
+    "Total: {size}, about {tokens} tokens":
+        "共 {size}，约 {tokens} tokens（与 Cursor 给 agent 的上下文同量级）",
     "Read-only mode: mutations disabled.": "只读模式：修改操作已禁用。",
     "Move failed: {error}": "移动失败：{error}",
     "Moved {n} chat(s) to {name}.": "已将 {n} 个会话移动到 {name}。",

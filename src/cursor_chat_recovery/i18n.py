@@ -107,6 +107,12 @@ def tr(message: str, /, **kwargs: Any) -> str:
     return text
 
 
+def estimate_tokens(text: str) -> int:
+    """Rough token count: CJK is denser than latin/code, so count them apart."""
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    return int(cjk / 1.5 + (len(text) - cjk) / 3.6)
+
+
 def char_width(ch: str) -> int:
     if unicodedata.combining(ch):
         return 0
