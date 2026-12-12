@@ -47,6 +47,27 @@ def locate_cursor_dirs() -> CursorLocation:
     )
 
 
+def desktop_dir() -> Path:
+    """Where exported chats land. Windows may redirect the desktop to OneDrive."""
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                value, _ = winreg.QueryValueEx(key, "Desktop")
+            expanded = Path(os.path.expandvars(value))
+            if expanded.is_dir():
+                return expanded
+        except (OSError, ImportError):
+            pass
+    for name in ("Desktop", "桌面"):
+        candidate = Path.home() / name
+        if candidate.is_dir():
+            return candidate
+    return Path.home() / "Desktop"
+
+
 def decode_ssh_remote_host(authority: str | None) -> str | None:
     """ssh-remote+<hex of JSON {hostName: ...}> -> 'hostName' or None."""
     if not authority or not authority.startswith("ssh-remote+"):

@@ -4,10 +4,13 @@ from __future__ import annotations
 import copy
 import json as _json
 from collections import defaultdict
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote, urlparse
 
+from cursor_chat_recovery.i18n import tr
 from cursor_chat_recovery.model import (
     Bubble,
     ChatDetail,
@@ -65,6 +68,13 @@ def _coerce_ts(ts: Any) -> datetime | None:
     return None
 
 
+def display_uri(uri: str | None) -> str:
+    """URIs keep the path percent-encoded; show the decoded form."""
+    if not uri:
+        return ""
+    return unquote(uri)
+
+
 def _display_name(ident: WorkspaceIdentifier) -> str:
     if ident.id == "empty-window":
         return "No folder (empty window)"
@@ -72,7 +82,7 @@ def _display_name(ident: WorkspaceIdentifier) -> str:
         ts = ident.config_path.rstrip("/").split("/")[-2] if "/" in ident.config_path else "?"
         return f"Untitled ({ts})"
     if ident.uri:
-        return ident.uri.rstrip("/").split("/")[-1] or ident.uri
+        return unquote(ident.uri.rstrip("/").split("/")[-1]) or ident.uri
     return ident.id
 
 
@@ -115,7 +125,6 @@ def list_workspaces(
         # Only check config existence for local-file configs. Remote (vscode-remote)
         # config paths can't be stat'd on this machine, so we never flag them missing.
         if ident.config_path and workspaces_config_dir is not None and not ident.is_remote:
-            from urllib.parse import unquote, urlparse
             p = unquote(urlparse(ident.config_path).path)
             if p.startswith("/") and len(p) > 2 and p[2] == ":":
                 p = p[1:]
@@ -183,21 +192,51 @@ _ROLE_BY_TYPE: dict[int, str] = {1: "user", 2: "assistant"}
 def _parse_bubble(key: str, raw: dict[str, Any]) -> Bubble:
     bubble_id = raw.get("bubbleId") or key.rsplit(":", 1)[-1]
     role = _ROLE_BY_TYPE.get(raw.get("type"), "unknown")  # type: ignore[arg-type]
+    thinking = raw.get("thinking")
+    if isinstance(thinking, str):
+        # Cursor writes the summary as a JSON string in some builds, as an object in others.
+        try:
+            thinking = _json.loads(thinking)
+        except _json.JSONDecodeError:
+            thinking = None
+    summary = str(thinking.get("text") or "") if isinstance(thinking, dict) else ""
+    tool_call = raw.get("toolFormerData")
+    if not isinstance(tool_call, dict):
+        tool_call = None
     return Bubble(
         bubble_id=str(bubble_id),
         role=role,  # type: ignore[arg-type]
         text=str(raw.get("text") or raw.get("richText") or ""),
         created_at=_coerce_ts(raw.get("createdAt")),
         raw=raw,
+        thinking_summary=summary,
+        tool_call=tool_call,
     )
 
 
-def load_chat(storage_: Storage, composer_id: str) -> ChatDetail:
+def _with_model_result(bubble: Bubble, seen: dict[str, str]) -> Bubble:
+    """Attach the tool result the model saw next to the raw payload."""
+    tool_call = bubble.tool_call
+    if not tool_call:
+        return bubble
+    result = seen.get(str(tool_call.get("toolCallId") or ""))
+    if not result:
+        return bubble
+    return replace(bubble, tool_call={**tool_call, "model_result": result})
+
+
+def load_chat(
+    storage_: Storage,
+    composer_id: str,
+    model_results: dict[str, str] | None = None,
+) -> ChatDetail:
     composer_data = storage_.read_kv(f"composerData:{composer_id}")
     if composer_data is None:
         raise KeyError(f"composerData not found for {composer_id}")
     bubble_rows = storage_.read_kv_by_prefix(f"bubbleId:{composer_id}:")
     bubbles = [_parse_bubble(k, v) for k, v in bubble_rows]
+    if model_results:
+        bubbles = [_with_model_result(b, model_results) for b in bubbles]
     bubbles.sort(key=lambda b: b.created_at or datetime.min)
 
     headers_data = storage_.read_headers()
@@ -228,37 +267,133 @@ def list_chats(
     return [_parse_header(h, counts.get(h["composerId"], 0)) for h in matched]
 
 
-def export_chat(chat: ChatDetail, fmt: Literal["markdown", "json"] = "markdown") -> str:
+def _maybe_json(value: Any) -> Any:
+    """Tool params and results are stored as JSON strings; decode when possible."""
+    if isinstance(value, str):
+        try:
+            return _json.loads(value)
+        except _json.JSONDecodeError:
+            return value
+    return value
+
+
+def _unescape_text(value: Any) -> Any:
+    """Cursor stores tool output double-encoded: newlines show up as literal \n.
+    Unwrap them, otherwise the export is one unreadable line."""
+    if isinstance(value, str):
+        return value.replace("\\n", "\n").replace("\\t", "\t").replace("\\r\n", "\n")
+    if isinstance(value, list):
+        return [_unescape_text(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _unescape_text(v) for k, v in value.items()}
+    return value
+
+
+def _tool_result_text(value: Any) -> str:
+    """Tool results are JSON strings; indent them when they parse."""
+    decoded = _unescape_text(_maybe_json(value))
+    if isinstance(decoded, dict | list):
+        return _json.dumps(decoded, ensure_ascii=False, indent=2)
+    return str(value)
+
+
+def _tool_call_json(tool_call: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not tool_call:
+        return None
+    out: dict[str, Any] = {
+        "tool_call_id": tool_call.get("toolCallId"),
+        "name": tool_call.get("name"),
+        "status": tool_call.get("status"),
+    }
+    for src, dst in (("params", "params"), ("rawArgs", "raw_args"), ("result", "result")):
+        if tool_call.get(src) is not None:
+            out[dst] = _unescape_text(_maybe_json(tool_call[src]))
+    if tool_call.get("error"):
+        out["error"] = tool_call.get("error")
+    return out
+
+
+def _tool_call_md(
+    tool_call: dict[str, Any],
+    source: str = "raw",
+) -> list[str]:
+    name = tool_call.get("name") or "tool"
+    lines = ["### " + tr("Tool call: {name}", name=name), ""]
+    params = tool_call.get("params")
+    if params:
+        lines.append(tr("Parameters:"))
+        lines.append("```json")
+        lines.append(_json.dumps(_maybe_json(params), ensure_ascii=False, indent=2))
+        lines.append("```")
+        lines.append("")
+    result = tool_call.get("model_result") if source == "model" else None
+    if not result:
+        result = tool_call.get("result")
+    if result:
+        text = _tool_result_text(result)
+        lines.append(tr("Result:"))
+        lines.append("```")
+        lines.append(text)
+        lines.append("```")
+        lines.append("")
+    if tool_call.get("error"):
+        lines.append(tr("Error: {error}", error=tool_call["error"]))
+        lines.append("")
+    return lines
+
+
+def export_chat(
+    chat: ChatDetail,
+    fmt: Literal["markdown", "json"] = "markdown",
+    include_timestamps: bool = True,
+    tool_result_source: str = "raw",
+) -> str:
     if fmt == "json":
-        return _json.dumps({
+        bubbles = []
+        for b in chat.bubbles:
+            item: dict[str, Any] = {
+                "bubble_id": b.bubble_id,
+                "role": b.role,
+                "text": b.text,
+                "thinking_summary": b.thinking_summary,
+                "tool_call": _tool_call_json(b.tool_call),
+            }
+            if include_timestamps:
+                item["created_at"] = b.created_at.isoformat() if b.created_at else None
+            bubbles.append(item)
+        data: dict[str, Any] = {
             "composer_id": chat.header.composer_id,
             "name": chat.header.name,
             "workspace_id": chat.header.workspace_id,
-            "created_at": chat.header.created_at.isoformat(),
-            "bubbles": [
-                {
-                    "bubble_id": b.bubble_id,
-                    "role": b.role,
-                    "text": b.text,
-                    "created_at": b.created_at.isoformat() if b.created_at else None,
-                }
-                for b in chat.bubbles
-            ],
-        }, indent=2)
+            "bubbles": bubbles,
+        }
+        if include_timestamps:
+            data["created_at"] = chat.header.created_at.isoformat()
+        return _json.dumps(data, indent=2, ensure_ascii=False)
 
     lines = [f"# {chat.header.name or chat.header.composer_id}", ""]
-    lines.append(f"_Created: {chat.header.created_at.isoformat()}  ·  "
-                 f"workspace: {chat.header.workspace_id}_")
-    lines.append("")
+    if include_timestamps:
+        lines.append(
+            f"_Created: {chat.header.created_at.strftime('%Y-%m-%d %H:%M')}  ·  "
+            f"workspace: {chat.header.workspace_id}_"
+        )
+        lines.append("")
     for b in chat.bubbles:
         lines.append(f"## {b.role.upper()}")
-        if b.created_at:
-            lines.append(f"_{b.created_at.isoformat()}_")
+        if include_timestamps and b.created_at:
+            lines.append(f"_{b.created_at.strftime('%Y-%m-%d %H:%M')}_")
         lines.append("")
-        lines.append(b.text)
-        lines.append("")
+        if b.thinking_summary:
+            lines.append("> **" + tr("Thinking summary") + "**")
+            for tl in b.thinking_summary.splitlines():
+                lines.append("> " + tl)
+            lines.append("")
+        if b.text:
+            lines.append(b.text)
+            lines.append("")
+        if b.tool_call:
+            lines.extend(_tool_call_md(b.tool_call, tool_result_source))
     return "\n".join(lines)
-
 
 PROJECT_MEMBERSHIP_KEY = "glass.localAgentProjectMembership.v1"
 

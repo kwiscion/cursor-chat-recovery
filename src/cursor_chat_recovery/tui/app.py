@@ -25,6 +25,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.styles import Style
 
 from cursor_chat_recovery import paths
+from cursor_chat_recovery.i18n import estimate_tokens, tr
 
 
 @dataclass
@@ -108,7 +109,7 @@ def _build_application(
     output: Any = None,
 ) -> Application[int]:
     def breadcrumb_text() -> list[tuple[str, str]]:
-        ro = " [READ-ONLY]" if state.readonly else ""
+        ro = tr(" [READ-ONLY]") if state.readonly else ""
         crumb = " › ".join(s.title() for s in nav.stack)
         return [("class:breadcrumb", crumb + ro)]
 
@@ -127,7 +128,10 @@ def _build_application(
     )
     footer = Window(
         content=FormattedTextControl(
-            lambda: [("class:footer", f" {nav.current.footer_hints()}  [?] help  [q] quit ")]
+            lambda: [(
+                "class:footer",
+                f" {nav.current.footer_hints()}  {tr('[?] help  [q] quit')} ",
+            )]
         ),
         height=1,
     )
@@ -211,26 +215,51 @@ def run_tui(
     check = cursor_running_check or storage._default_cursor_running_check
 
     def on_export(ids: list[str]) -> None:
-        chats_depth = len(nav.stack)
-        default_dir = str(Path.home() / ".cursor-chat-recovery" / "exports")
+        out_dir = paths.desktop_dir()
 
-        def do_export(dir_str: str) -> None:
-            while len(nav.stack) > chats_depth:
-                nav.pop()
-            paths = actions.export_chats(
-                state.global_db, ids, Path(dir_str), fmt="markdown"
+        def write(include_timestamps: bool, tool_result_source: str) -> None:
+            written = actions.export_chats(
+                state.global_db,
+                ids,
+                out_dir,
+                fmt="markdown",
+                include_timestamps=include_timestamps,
+                tool_result_source=tool_result_source,
+            )
+            total = sum(p.stat().st_size for p in written)
+            tokens = sum(
+                estimate_tokens(p.read_text(encoding="utf-8", errors="replace"))
+                for p in written
             )
             nav.push(
                 dialogs.ResultScreen(
                     state,
-                    [f"Exported {len(paths)} file(s) to {dir_str}"]
-                    + [str(p) for p in paths],
+                    [tr("Exported {n} file(s) to {dir}", n=len(written), dir=str(out_dir))]
+                    + [tr(
+                        "Total: {size}, about {tokens} tokens",
+                        size=f"{total / 1024:.0f} KB",
+                        tokens=tokens,
+                    )]
+                    + [str(p) for p in written],
+                )
+            )
+
+        def ask_source(include_timestamps: bool) -> None:
+            nav.push(
+                dialogs.ConfirmScreen(
+                    state,
+                    tr("Export the context the agent received?"),
+                    on_yes=lambda: write(include_timestamps, "model"),
+                    on_no=lambda: write(include_timestamps, "raw"),
                 )
             )
 
         nav.push(
-            dialogs.ExportPathScreen(
-                state, default_dir=default_dir, on_submit=do_export
+            dialogs.ConfirmScreen(
+                state,
+                tr("Keep timestamps in the export?"),
+                on_yes=lambda: ask_source(True),
+                on_no=lambda: ask_source(False),
             )
         )
 
@@ -250,7 +279,7 @@ def run_tui(
         if state.readonly:
             nav.push(
                 dialogs.ResultScreen(
-                    state, ["Read-only mode: mutations disabled."]
+                    state, [tr("Read-only mode: mutations disabled.")]
                 )
             )
             return
@@ -281,25 +310,35 @@ def run_tui(
                         cursor_running_check=check,
                     )
                 except storage.CursorRunning as e:
-                    nav.push(dialogs.ResultScreen(state, [f"Move failed: {e}"]))
+                    nav.push(
+                        dialogs.ResultScreen(state, [tr("Move failed: {error}", error=str(e))])
+                    )
                     return
                 # Refresh the chats screen so the moved chats disappear from it.
                 reload = getattr(nav.current, "reload", None)
                 if reload is not None:
                     reload()
                 result_lines = [
-                    f"Moved {len(res.composer_ids)} chat(s) to {target_ws.display_name}."
+                    tr(
+                        "Moved {n} chat(s) to {name}.",
+                        n=len(res.composer_ids),
+                        name=target_ws.display_name,
+                    )
                 ]
                 if res.backup_path:
-                    result_lines.append(f"Backup: {res.backup_path}")
+                    result_lines.append(tr("Backup: {path}", path=res.backup_path))
                 nav.push(dialogs.ResultScreen(state, result_lines))
 
             target_path = target_ws.identifier.uri or target_ws.identifier.id
             nav.push(
                 dialogs.ConfirmScreen(
                     state,
-                    f'Move {len(ids)} chat(s) to "{target_ws.display_name}" '
-                    f"({target_path})?\nA backup will be written.",
+                    tr(
+                        'Move {n} chat(s) to "{name}" ({path})?\nA backup will be written.',
+                        n=len(ids),
+                        name=target_ws.display_name,
+                        path=target_path,
+                    ),
                     on_yes=on_yes,
                 )
             )

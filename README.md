@@ -46,6 +46,17 @@ To run from a clone without installing: `uv run cursor-chat-recovery`.
 
 Close Cursor before any mutation. The tool refuses to write while Cursor is running.
 
+### Language
+
+The TUI ships with English and Simplified Chinese interfaces:
+
+    cursor-chat-recovery --lang zh-CN
+
+`--lang auto` (the default) follows the environment: `CCR_LANG` first, then
+`LC_ALL` / `LC_MESSAGES` / `LANG`, then the OS UI language. `CCR_LANG=zh-CN`
+works the same way for every subcommand. Untranslated strings stay in
+English, so a partial translation is never fatal.
+
 ## Keys
 
 ### Global
@@ -79,14 +90,20 @@ Close Cursor before any mutation. The tool refuses to write while Cursor is runn
 | `a` | Select all chats |
 | `A` | Deselect all chats |
 | `m` | Move selected (or highlighted) chats to another workspace (`r` is a legacy alias) |
-| `e` | Export selected (or highlighted) chats to Markdown files |
+| `e` | Export selected (or highlighted) chats to Markdown files on your desktop |
 
 ### Messages (within a chat)
 
 | Key | Action |
 |-----|--------|
 | `up` / `down`, `pgup` / `pgdn`, `home` / `end` | Scroll |
-| `e` | Export this chat |
+| `e` | Export this chat to your desktop |
+
+Exported Markdown includes the assistant thinking summaries Cursor stored with each turn,
+and the tool calls with their arguments and results. Before writing, the TUI asks
+whether to keep the timestamps and whether the tool results should be the ones the agent
+actually received (the context Cursor sent to the model) or the raw payloads from the
+database. The result screen reports the file size and a rough token count.
 
 ### Moving chats
 

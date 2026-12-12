@@ -11,6 +11,9 @@ from typing import TYPE_CHECKING, Any
 
 from prompt_toolkit.key_binding import KeyBindings
 
+from cursor_chat_recovery import operations
+from cursor_chat_recovery.i18n import display_width, pad, tr, truncate_display
+from cursor_chat_recovery.locales.en import HELP_TEXT
 from cursor_chat_recovery.tui.filtering import FilterState
 
 if TYPE_CHECKING:
@@ -19,6 +22,8 @@ if TYPE_CHECKING:
 
 
 _PT_NAME_WIDTH = 28
+_PT_CHATS_W = 5
+_PT_LAST_W = 16
 
 
 class PickTargetScreen:
@@ -57,7 +62,7 @@ class PickTargetScreen:
         return self.source is not None and w.identifier.id == self.source.identifier.id
 
     def title(self) -> str:
-        return "Move to"
+        return tr("Move to")
 
     def render(self) -> list[tuple[str, str]]:
         rows = self.visible
@@ -66,36 +71,66 @@ class PickTargetScreen:
         if self.cursor < 0:
             self.cursor = 0
 
-        src = f' from "{self.source.display_name}"' if self.source else ""
+        src = (
+            tr('from "{name}"', name=self.source.display_name)
+            if self.source
+            else ""
+        )
         fragments: list[tuple[str, str]] = [
-            ("class:header", f"Move {self.chat_count} chat(s){src} to:\n")
+            (
+                "class:header",
+                tr(
+                    "Move {n} chat(s){src} to:",
+                    n=self.chat_count,
+                    src=src,
+                ) + "\n",
+            )
         ]
         fstat = self.filter.status()
         if fstat:
             fragments.append(
-                ("class:header",
-                 f" {fstat} — {len(rows)}/{len(self.workspaces)} shown\n")
+                (
+                    "class:header",
+                    " "
+                    + tr(
+                        "{shown}/{total} shown",
+                        shown=len(rows),
+                        total=len(self.workspaces),
+                    )
+                    + "\n",
+                )
             )
-        header = f"   {'NAME':<{_PT_NAME_WIDTH}}  {'CHATS':>5}  {'LAST ACTIVITY':<16}  PATH"
+        header = (
+            "   "
+            + pad(tr("NAME"), _PT_NAME_WIDTH)
+            + "  "
+            + pad(tr("CHATS"), _PT_CHATS_W, ">")
+            + "  "
+            + pad(tr("LAST ACTIVITY"), _PT_LAST_W)
+            + "  "
+            + tr("PATH")
+        )
         fragments.append(("class:header", header + "\n"))
 
         if not rows:
-            fragments.append(("class:row", "  (no matching workspaces)\n"))
+            fragments.append(
+                ("class:row", "  " + tr("(no matching workspaces)") + "\n")
+            )
             return fragments
 
         for i, w in enumerate(rows):
             marker = "> " if i == self.cursor else "  "
             name = w.display_name
             if self._is_source(w):
-                name += " (current)"
-            if len(name) > _PT_NAME_WIDTH:
-                name = name[: _PT_NAME_WIDTH - 1] + "…"
+                name += tr(" (current)")
             last = w.last_chat_at.strftime("%Y-%m-%d %H:%M") if w.last_chat_at else "-"
-            uri = w.identifier.uri or f"[{w.identifier.id}]"
-            if len(uri) > 60:
-                uri = "…" + uri[-59:]
+            uri = operations.display_uri(w.identifier.uri) or f"[{w.identifier.id}]"
+            if display_width(uri) > 60:
+                uri = truncate_display(uri, 60)
             line = (
-                f"{marker}{name:<{_PT_NAME_WIDTH}}  {w.chat_count:>5}  {last:<16}  {uri}"
+                f"{marker}{pad(name, _PT_NAME_WIDTH)}  "
+                f"{pad(str(w.chat_count), _PT_CHATS_W, '>')}  "
+                f"{pad(last, _PT_LAST_W)}  {uri}"
             )
             if i == self.cursor:
                 fragments.append(("[SetCursorPosition]", ""))
@@ -107,8 +142,8 @@ class PickTargetScreen:
 
     def footer_hints(self) -> str:
         if self.filter.active:
-            return "type to filter  [enter] done  [esc] clear"
-        return "[enter] choose  [/] filter  [esc] cancel"
+            return tr("type to filter  [enter] done  [esc] clear")
+        return tr("[enter] choose  [/] filter  [esc] cancel")
 
     def handle_escape(self) -> bool:
         return self.filter.handle_escape()
@@ -177,47 +212,55 @@ class PickTargetScreen:
 
 
 class ConfirmScreen:
-    """Shows ``message``; ``y`` invokes ``on_yes``, ``n``/Esc cancels."""
+    """Shows ``message``; ``y`` invokes ``on_yes``, ``n`` invokes ``on_no`` when
+    given and cancels otherwise. Either key closes the dialog first."""
 
     def __init__(
         self,
         state: AppState,
         message: str,
         on_yes: Callable[[], None],
+        on_no: Callable[[], None] | None = None,
     ) -> None:
         self.state = state
         self.message = message
         self.on_yes = on_yes
+        self.on_no = on_no
 
     def title(self) -> str:
-        return "Confirm"
+        return tr("Confirm")
 
     def footer_hints(self) -> str:
-        return "[y] yes  [n]/[esc] no"
+        return tr("[y] yes  [n]/[esc] no")
 
     def render(self) -> list[tuple[str, str]]:
         return [
             ("class:row", self.message + "\n\n"),
-            ("class:footer", "[y] yes  [n]/[Esc] no"),
+            ("class:footer", tr("[y] yes  [n]/[Esc] no")),
         ]
+
+    def _close(self) -> None:
+        from cursor_chat_recovery.tui.app import get_nav
+
+        nav = get_nav()
+        if nav is not None:
+            nav.pop()
 
     def get_key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
 
         @kb.add("y")
         def _(event: Any) -> None:
+            self._close()
             self.on_yes()
 
         @kb.add("n")
         def _(event: Any) -> None:
-            from cursor_chat_recovery.tui.app import get_nav
-
-            nav = get_nav()
-            if nav is not None:
-                nav.pop()
+            self._close()
+            if self.on_no is not None:
+                self.on_no()
 
         return kb
-
 
 class ResultScreen:
     """Shows result/error ``lines``; Esc closes via the global binding."""
@@ -227,104 +270,20 @@ class ResultScreen:
         self.lines = lines
 
     def title(self) -> str:
-        return "Result"
+        return tr("Result")
 
     def footer_hints(self) -> str:
-        return "[esc] close"
+        return tr("[esc] close")
 
     def render(self) -> list[tuple[str, str]]:
         fragments: list[tuple[str, str]] = [
             ("class:row", line + "\n") for line in self.lines
         ]
-        fragments.append(("class:footer", "\n[Esc] close"))
+        fragments.append(("class:footer", "\n" + tr("[Esc] close")))
         return fragments
 
     def get_key_bindings(self) -> KeyBindings:
         return KeyBindings()
-
-
-class ExportPathScreen:
-    """Editable output directory; ``enter`` submits, Esc cancels."""
-
-    def __init__(
-        self,
-        state: AppState,
-        default_dir: str,
-        on_submit: Callable[[str], None],
-    ) -> None:
-        self.state = state
-        self.text = default_dir
-        self.on_submit = on_submit
-
-    def feed(self, data: str) -> None:
-        if data.isprintable():
-            self.text += data
-
-    def backspace(self) -> None:
-        self.text = self.text[:-1]
-
-    def title(self) -> str:
-        return "Export"
-
-    def render(self) -> list[tuple[str, str]]:
-        return [
-            ("class:header", "Export to directory:\n\n"),
-            ("class:row", "  " + self.text),
-            ("class:row-selected", " "),  # block cursor
-            ("class:row", "\n"),
-        ]
-
-    def footer_hints(self) -> str:
-        return "type to edit  [enter] save  [esc] cancel"
-
-    def wants_text_input(self) -> bool:
-        return True  # disables the global q/? bindings while this screen is up
-
-    def get_key_bindings(self) -> KeyBindings:
-        kb = KeyBindings()
-
-        @kb.add("<any>")
-        def _(event: Any) -> None:
-            if event.data:
-                self.feed(event.data)
-
-        @kb.add("backspace")
-        def _(event: Any) -> None:
-            self.backspace()
-
-        @kb.add("enter")
-        def _(event: Any) -> None:
-            self.on_submit(self.text)
-
-        return kb
-
-
-_HELP_TEXT = """\
-Global
-  ?            open this help
-  q            quit
-  esc          back / cancel (clears an active filter first)
-  ctrl-c       force quit
-
-Workspaces (project list)
-  up/down      move selection      pgup/pgdn    page
-  enter        open workspace's chats
-  s            cycle sort (last activity / chat count / name / health)
-  /            filter by name or path (enter keeps it, esc clears)
-
-Chats (within a workspace)
-  up/down      move selection      pgup/pgdn    page
-  enter        view messages
-  space        select/deselect chat for bulk actions
-  m            move selected (or highlighted) chats to another workspace
-  e            export selected (or highlighted) chats to markdown files
-
-Messages (within a chat)
-  up/down, pgup/pgdn, home/end   scroll
-  e            export this chat
-
-Moving chats writes a timestamped backup first; Cursor must be closed.
-"""
 
 
 class HelpScreen:
@@ -334,13 +293,13 @@ class HelpScreen:
         self.state = state
 
     def title(self) -> str:
-        return "Help"
+        return tr("Help")
 
     def render(self) -> list[tuple[str, str]]:
-        return [("class:row", _HELP_TEXT)]
+        return [("class:row", tr(HELP_TEXT))]
 
     def footer_hints(self) -> str:
-        return "[esc] close"
+        return tr("[esc] close")
 
     def get_key_bindings(self) -> KeyBindings:
         return KeyBindings()
@@ -354,7 +313,7 @@ class SchemaMismatchScreen:
         self.agent_prompt = agent_prompt
 
     def title(self) -> str:
-        return "Schema mismatch"
+        return tr("Schema mismatch")
 
     def footer_hints(self) -> str:
         return "[q] quit"
