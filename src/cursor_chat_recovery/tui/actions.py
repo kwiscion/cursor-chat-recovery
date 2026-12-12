@@ -33,7 +33,6 @@ def export_chats(
     out_dir: Path | None = None,
     fmt: str = "markdown",
     include_timestamps: bool = True,
-    full_tool_results: bool = False,
 ) -> list[Path]:
     """Export each chat to out_dir as <safe-name>-<short-id>.<ext>.
 
@@ -56,7 +55,6 @@ def export_chats(
                     chat,
                     fmt=cast("Literal['markdown', 'json']", fmt),
                     include_timestamps=include_timestamps,
-                    full_tool_results=full_tool_results,
                 ),
                 encoding="utf-8",
             )

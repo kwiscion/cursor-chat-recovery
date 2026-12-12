@@ -259,9 +259,6 @@ def _maybe_json(value: Any) -> Any:
     return value
 
 
-MAX_TOOL_RESULT_CHARS = 2000
-
-
 def _unescape_text(value: Any) -> Any:
     """Cursor stores tool output double-encoded: newlines show up as literal \n.
     Unwrap them, otherwise the export is one unreadable line."""
@@ -298,7 +295,7 @@ def _tool_call_json(tool_call: dict[str, Any] | None) -> dict[str, Any] | None:
     return out
 
 
-def _tool_call_md(tool_call: dict[str, Any], full_results: bool) -> list[str]:
+def _tool_call_md(tool_call: dict[str, Any]) -> list[str]:
     name = tool_call.get("name") or "tool"
     lines = ["### " + tr("Tool call: {name}", name=name), ""]
     params = tool_call.get("params")
@@ -311,10 +308,6 @@ def _tool_call_md(tool_call: dict[str, Any], full_results: bool) -> list[str]:
     result = tool_call.get("result")
     if result:
         text = _tool_result_text(result)
-        if not full_results and len(text) > MAX_TOOL_RESULT_CHARS:
-            text = text[:MAX_TOOL_RESULT_CHARS] + tr(
-                "truncated ({n} chars)", n=len(text) - MAX_TOOL_RESULT_CHARS
-            )
         lines.append(tr("Result:"))
         lines.append("```")
         lines.append(text)
@@ -330,7 +323,6 @@ def export_chat(
     chat: ChatDetail,
     fmt: Literal["markdown", "json"] = "markdown",
     include_timestamps: bool = True,
-    full_tool_results: bool = False,
 ) -> str:
     if fmt == "json":
         bubbles = []
@@ -376,7 +368,7 @@ def export_chat(
             lines.append(b.text)
             lines.append("")
         if b.tool_call:
-            lines.extend(_tool_call_md(b.tool_call, full_tool_results))
+            lines.extend(_tool_call_md(b.tool_call))
     return "\n".join(lines)
 
 PROJECT_MEMBERSHIP_KEY = "glass.localAgentProjectMembership.v1"

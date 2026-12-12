@@ -217,14 +217,13 @@ def run_tui(
     def on_export(ids: list[str]) -> None:
         out_dir = paths.desktop_dir()
 
-        def write(include_timestamps: bool, full_results: bool) -> None:
+        def write(include_timestamps: bool) -> None:
             written = actions.export_chats(
                 state.global_db,
                 ids,
                 out_dir,
                 fmt="markdown",
                 include_timestamps=include_timestamps,
-                full_tool_results=full_results,
             )
             nav.push(
                 dialogs.ResultScreen(
@@ -234,22 +233,12 @@ def run_tui(
                 )
             )
 
-        def ask_results(include_timestamps: bool) -> None:
-            nav.push(
-                dialogs.ConfirmScreen(
-                    state,
-                    tr("Export tool results in full?"),
-                    on_yes=lambda: write(include_timestamps, True),
-                    on_no=lambda: write(include_timestamps, False),
-                )
-            )
-
         nav.push(
             dialogs.ConfirmScreen(
                 state,
                 tr("Keep timestamps in the export?"),
-                on_yes=lambda: ask_results(True),
-                on_no=lambda: ask_results(False),
+                on_yes=lambda: write(True),
+                on_no=lambda: write(False),
             )
         )
 

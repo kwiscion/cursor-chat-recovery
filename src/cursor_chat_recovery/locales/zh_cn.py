@@ -98,8 +98,6 @@ MESSAGES: dict[str, str] = {
     "Parameters:": "参数：",
     "Result:": "结果：",
     "Keep timestamps in the export?": "导出时保留时间戳？",
-    "Export tool results in full?": "完整导出工具结果？",
-    "truncated ({n} chars)": "……（已截断 {n} 字符）",
     # 弹窗与结果
     "Exported {n} file(s) to {dir}": "已导出 {n} 个文件到 {dir}",
     "Read-only mode: mutations disabled.": "只读模式：修改操作已禁用。",
