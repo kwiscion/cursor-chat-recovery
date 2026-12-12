@@ -256,6 +256,7 @@ def test_tui_export_flow_no_crash(minimal_db, workspace_storage_dir, tmp_path, m
         inp.send_text("\r")    # into workspace -> chats
         inp.send_text("e")     # export current chat to the desktop
         inp.send_text("n")     # answer the timestamp question: no
+        inp.send_text("n")     # answer the context question: raw payload
         inp.send_text("\x1b")  # close result
         inp.send_text("q")
         rc = tui_app.run_tui(readonly=True, global_db=minimal_db,

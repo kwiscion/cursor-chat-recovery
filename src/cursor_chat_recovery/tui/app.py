@@ -217,13 +217,14 @@ def run_tui(
     def on_export(ids: list[str]) -> None:
         out_dir = paths.desktop_dir()
 
-        def write(include_timestamps: bool) -> None:
+        def write(include_timestamps: bool, tool_result_source: str) -> None:
             written = actions.export_chats(
                 state.global_db,
                 ids,
                 out_dir,
                 fmt="markdown",
                 include_timestamps=include_timestamps,
+                tool_result_source=tool_result_source,
             )
             total = sum(p.stat().st_size for p in written)
             tokens = sum(
@@ -243,12 +244,22 @@ def run_tui(
                 )
             )
 
+        def ask_source(include_timestamps: bool) -> None:
+            nav.push(
+                dialogs.ConfirmScreen(
+                    state,
+                    tr("Export the context the agent received?"),
+                    on_yes=lambda: write(include_timestamps, "model"),
+                    on_no=lambda: write(include_timestamps, "raw"),
+                )
+            )
+
         nav.push(
             dialogs.ConfirmScreen(
                 state,
                 tr("Keep timestamps in the export?"),
-                on_yes=lambda: write(True),
-                on_no=lambda: write(False),
+                on_yes=lambda: ask_source(True),
+                on_no=lambda: ask_source(False),
             )
         )
 

@@ -99,7 +99,11 @@ English, so a partial translation is never fatal.
 | `up` / `down`, `pgup` / `pgdn`, `home` / `end` | Scroll |
 | `e` | Export this chat to your desktop |
 
-Exported Markdown includes the assistant thinking summaries Cursor stored with each turn.
+Exported Markdown includes the assistant thinking summaries Cursor stored with each turn,
+and the tool calls with their arguments and results. Before writing, the TUI asks
+whether to keep the timestamps and whether the tool results should be the ones the agent
+actually received (the context Cursor sent to the model) or the raw payloads from the
+database. The result screen reports the file size and a rough token count.
 
 ### Moving chats
 

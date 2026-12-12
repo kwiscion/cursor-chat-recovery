@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json as _json
 from collections import defaultdict
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -213,12 +214,29 @@ def _parse_bubble(key: str, raw: dict[str, Any]) -> Bubble:
     )
 
 
-def load_chat(storage_: Storage, composer_id: str) -> ChatDetail:
+def _with_model_result(bubble: Bubble, seen: dict[str, str]) -> Bubble:
+    """Attach the tool result the model saw next to the raw payload."""
+    tool_call = bubble.tool_call
+    if not tool_call:
+        return bubble
+    result = seen.get(str(tool_call.get("toolCallId") or ""))
+    if not result:
+        return bubble
+    return replace(bubble, tool_call={**tool_call, "model_result": result})
+
+
+def load_chat(
+    storage_: Storage,
+    composer_id: str,
+    model_results: dict[str, str] | None = None,
+) -> ChatDetail:
     composer_data = storage_.read_kv(f"composerData:{composer_id}")
     if composer_data is None:
         raise KeyError(f"composerData not found for {composer_id}")
     bubble_rows = storage_.read_kv_by_prefix(f"bubbleId:{composer_id}:")
     bubbles = [_parse_bubble(k, v) for k, v in bubble_rows]
+    if model_results:
+        bubbles = [_with_model_result(b, model_results) for b in bubbles]
     bubbles.sort(key=lambda b: b.created_at or datetime.min)
 
     headers_data = storage_.read_headers()
@@ -295,7 +313,10 @@ def _tool_call_json(tool_call: dict[str, Any] | None) -> dict[str, Any] | None:
     return out
 
 
-def _tool_call_md(tool_call: dict[str, Any]) -> list[str]:
+def _tool_call_md(
+    tool_call: dict[str, Any],
+    source: str = "raw",
+) -> list[str]:
     name = tool_call.get("name") or "tool"
     lines = ["### " + tr("Tool call: {name}", name=name), ""]
     params = tool_call.get("params")
@@ -305,7 +326,9 @@ def _tool_call_md(tool_call: dict[str, Any]) -> list[str]:
         lines.append(_json.dumps(_maybe_json(params), ensure_ascii=False, indent=2))
         lines.append("```")
         lines.append("")
-    result = tool_call.get("result")
+    result = tool_call.get("model_result") if source == "model" else None
+    if not result:
+        result = tool_call.get("result")
     if result:
         text = _tool_result_text(result)
         lines.append(tr("Result:"))
@@ -323,6 +346,7 @@ def export_chat(
     chat: ChatDetail,
     fmt: Literal["markdown", "json"] = "markdown",
     include_timestamps: bool = True,
+    tool_result_source: str = "raw",
 ) -> str:
     if fmt == "json":
         bubbles = []
@@ -368,7 +392,7 @@ def export_chat(
             lines.append(b.text)
             lines.append("")
         if b.tool_call:
-            lines.extend(_tool_call_md(b.tool_call))
+            lines.extend(_tool_call_md(b.tool_call, tool_result_source))
     return "\n".join(lines)
 
 PROJECT_MEMBERSHIP_KEY = "glass.localAgentProjectMembership.v1"

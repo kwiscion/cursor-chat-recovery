@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, cast
 
-from cursor_chat_recovery import operations, paths, storage
+from cursor_chat_recovery import agentkv, operations, paths, storage
 from cursor_chat_recovery.model import ReassignResult
 
 
@@ -33,6 +33,7 @@ def export_chats(
     out_dir: Path | None = None,
     fmt: str = "markdown",
     include_timestamps: bool = True,
+    tool_result_source: str = "raw",
 ) -> list[Path]:
     """Export each chat to out_dir as <safe-name>-<short-id>.<ext>.
 
@@ -45,8 +46,13 @@ def export_chats(
     ext = "json" if fmt == "json" else "md"
     written: list[Path] = []
     with storage.Storage.open_readonly(global_db) as s:
+        model_results = (
+            agentkv.tool_results_seen_by_model(s)
+            if tool_result_source == "model"
+            else None
+        )
         for cid in composer_ids:
-            chat = operations.load_chat(s, cid)
+            chat = operations.load_chat(s, cid, model_results=model_results)
             name = chat.header.name or chat.header.composer_id
             safe = re.sub(r"[^\w.-]+", "-", name, flags=re.UNICODE).strip("-") or "chat"
             path = out_dir / f"{safe}-{cid[:8]}.{ext}"
@@ -55,6 +61,7 @@ def export_chats(
                     chat,
                     fmt=cast("Literal['markdown', 'json']", fmt),
                     include_timestamps=include_timestamps,
+                    tool_result_source=tool_result_source,
                 ),
                 encoding="utf-8",
             )
